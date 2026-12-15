@@ -1,0 +1,5 @@
+services:
+  redis:
+    image: redis              # we are taking image from redis itself
+    ports:                # port mapping
+      - 6379:6379            # by default redis port numbr

@@ -1,0 +1,96 @@
+# =====================================================================
+#  SlothAi .gitignore
+#  RULE: nothing in the "SECRETS" section may ever be committed.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+#  SECRETS: credential files in THIS project
+# ---------------------------------------------------------------------
+#  Frontend/.env                                  (VITE_* values)
+#  Backend/Gateway/.env                           (service URLs, frontend URL)
+#  Backend/Services/Auth/.env                     (MongoDB URL)
+#  Backend/Services/Chat/.env                     (MongoDB URL)
+#  Backend/Services/agent/.env                    (LLM keys, Tavily, AWS, MongoDB)
+#  Backend/Services/Auth/src/serviceAccountKey.json   (Firebase Admin private key)
+# ---------------------------------------------------------------------
+
+# Environment files (any folder). The .example files ARE committed.
+.env
+.env.*
+!.env.example
+*.env.local
+
+# Firebase Admin / Google service-account keys
+serviceAccountKey.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+firebase-adminsdk*.json
+.firebase/
+firebase-debug.log*
+
+# AWS credentials (console "Download .csv file" of an access key, CLI folder)
+*accessKeys*.csv
+*credentials*.csv
+rootkey.csv
+.aws/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+
+# Package-manager config (can hold auth tokens)
+.npmrc
+.yarnrc.yml
+
+# Local databases and Redis dumps (can contain user data and sessions)
+dump.rdb
+appendonly.aof
+redis-data/
+*.sqlite
+*.sqlite3
+
+# ---------------------------------------------------------------------
+#  Dependencies and build output
+# ---------------------------------------------------------------------
+node_modules/
+dist/
+dist-ssr/
+build/
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------------
+#  Logs
+# ---------------------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---------------------------------------------------------------------
+#  OS and editor files
+# ---------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Temp files
+tmp/
+temp/
+*.tmp
