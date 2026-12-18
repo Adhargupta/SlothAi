@@ -178,7 +178,7 @@ export default function MessageImages({ images }) {
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 onError={() => setFailed((prev) => [...prev, url])}
-                className="h-full w-full object-cover transition duration-300 hover:scale-[1.03] object-cover object-[50%_20%]"
+                className="h-full w-full object-cover object-[50%_20%]"
               />
             </button>
           );

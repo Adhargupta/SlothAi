@@ -24,5 +24,11 @@ export const agentState = Annotation.Root({              // Annotation defines i
     artifacts: Annotation(),
 
     // Generated files for download, e.g. PDFs: [{ id, type, title, filename, url, downloadUrl, pages, size }]
-    documents: Annotation()
+    documents: Annotation(),
+
+    // true when the agent could not produce a real answer (nothing is charged or saved then)
+    failed: Annotation(),
+
+    // short reason for the failure, returned to the frontend / logged
+    errorMessage: Annotation()
 });

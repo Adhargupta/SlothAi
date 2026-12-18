@@ -1,14 +1,19 @@
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Surface tokens: the only four dark greys used in the app */
+  --color-canvas: #0a0a0a; /* page background */
+  --color-panel: #0f0f10; /* sidebar, modals */
+  --color-card: #141415; /* cards, menus */
+  --color-raised: #28272a; /* composer, message bubbles, suggestion cards */
 }
 
 html,
 body {
-  background: #0a0a0a;
+  background: var(--color-canvas);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
@@ -18,7 +23,7 @@ svg.lucide {
   stroke-width: 1.5;
 }
 
-/* Dark, red-accented scrollbars and selection */
+/* Red is the single accent colour (logo, text selection) */
 ::selection {
   background: rgba(225, 29, 46, 0.45);
   color: #fff;
@@ -26,4 +31,36 @@ svg.lucide {
 * {
   scrollbar-width: thin;
   scrollbar-color: #2a2a2d transparent;
+}
+
+/* Tailwind v4 buttons use the default arrow cursor: show a pointer on everything clickable */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+summary,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Visible keyboard focus everywhere (the composer shows its own focus border) */
+:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+textarea:focus-visible,
+input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

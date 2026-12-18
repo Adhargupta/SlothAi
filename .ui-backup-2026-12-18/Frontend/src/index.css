@@ -1,0 +1,29 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html,
+body {
+  background: #0a0a0a;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Thin outline icons, like the reference */
+svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Dark, red-accented scrollbars and selection */
+::selection {
+  background: rgba(225, 29, 46, 0.45);
+  color: #fff;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a2d transparent;
+}

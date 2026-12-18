@@ -29,7 +29,7 @@ const loginUser = async(req,res)=>{
                 username: decoded.name || decoded.email?.split('@')[0],   // email/password accounts have no display name
                 avatar: decoded.picture || null,
                 email: decoded.email,
-                credits: 200,
+                credits: 50,
                 firebaseUID: decoded.uid,
             });
         }
@@ -43,6 +43,9 @@ const loginUser = async(req,res)=>{
             name:user.username,
             email: user.email,
             credits: user.credits,
+            totalCredits: user.totalCredits,
+            plan: user.plan,
+            planExpiresAt: user.planExpiresAt,
             avatar: user.avatar
         }),
         "EX", 7*24*60*60                                // expiry time
@@ -55,6 +58,7 @@ const loginUser = async(req,res)=>{
             maxAge: 7*24*60*60*1000         // 7 days
         })
         return res.status(200).json({user})
+        User.findByIdAndUpdate
     } catch (error) {
         console.error('login error:', error)
         return res.status(401).json({message: `login error ${error}`})
@@ -87,6 +91,7 @@ const logoutUser = async (req, res) => {                    // Deleting session 
     });
   }
 };
+
 
 export {
     loginUser,

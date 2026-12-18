@@ -21,7 +21,7 @@ const gemini = new ChatGoogleGenerativeAI({
 
 const openrouter = new ChatOpenRouter({
   model: "deepseek/deepseek-chat",
-  maxTokens: 2500,
+  maxTokens: 8000,   // a whole project (html + css + js) as JSON needs far more than 2500
   // other params...
 });
 
@@ -33,6 +33,8 @@ export const generated = async (agent)=>{
         case 'search':
             return groq
         case 'coding': // the router returns 'coding'
+            return openrouter
+        case 'fallback': // used by chat when groq fails
             return openrouter
 
         default:

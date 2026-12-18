@@ -15,16 +15,25 @@ const artifactsSchema = new mongoose.Schema({
     files: [filesSchema]
 },{timestamps:true,_id:false})
 
-// Generated files (e.g. PDFs) shown as a download/preview card under the AI message
+// Slide data kept for the in-app PPT preview
+const slideSchema = new mongoose.Schema({
+    title: String,
+    points: [String]
+},{_id:false})
+
+// Generated files (PDF / PPT) shown as a download/preview card under the AI message
 const documentsSchema = new mongoose.Schema({
     id: String,
-    type: String,          // 'pdf'
+    type: String,          // 'pdf' | 'ppt'
     title: String,
+    subtitle: String,      // ppt
     filename: String,
     url: String,           // inline link (preview)
     downloadUrl: String,   // link that forces a download
-    pages: Number,
-    size: Number           // bytes
+    pages: Number,         // pages (pdf) or slides (ppt)
+    size: Number,          // bytes
+    theme: mongoose.Schema.Types.Mixed,   // ppt: colours + fonts of the generated deck
+    slides: [slideSchema]                 // ppt: slide titles + points
 },{_id:false})
 
 const messageSchema = new mongoose.Schema({

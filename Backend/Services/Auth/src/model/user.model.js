@@ -22,7 +22,18 @@ const userSchema = new mongoose.Schema({
     credits:{
         type:Number,
         required:true,
-        default:200
+        default:50
+    },
+    plan:{
+        type:String,
+        default:'free'
+    },
+    totalCredits:{
+        type:Number,
+        default: 50
+    },
+    planExpiresAt:{
+        type: Date
     },
     firebaseUID:{
         type:String,

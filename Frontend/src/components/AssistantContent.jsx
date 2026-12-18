@@ -23,7 +23,7 @@ export default function AssistantContent({ content, images }) {
   const hasImages = Array.isArray(images) && images.length > 0;
 
   const textView = (text) => (
-    <article className="break-words pt-1 text-left text-[14px] leading-7 text-neutral-300">
+    <article className="break-words pt-1 text-left text-[15px] leading-7 text-neutral-200">
       <Markdown>{text}</Markdown>
     </article>
   );

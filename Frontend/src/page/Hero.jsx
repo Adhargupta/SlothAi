@@ -24,6 +24,8 @@ import {
   ArrowUp,
   GripVertical,
   X,
+  Zap,
+  Loader2,
 } from "lucide-react";
 
 import Markdown from "../components/Markdown";
@@ -37,6 +39,8 @@ import { extractArtifacts, normalizeArtifact, DEMO_REPLY } from "../components/a
 import AssistantContent from "../components/AssistantContent";
 import ArtifactChip from "../components/artifact/ArtifactChip";
 import PdfCard from "../components/PdfCard";
+import PptCard from "../components/PptCard";
+import PricingModal from "../components/PricingModal";
 import { createConversation } from "../features/conversation/createConversion.js";
 import { getMessages, CONVERSATION_NOT_FOUND } from "../features/conversation/getMessages.js";
 import { updateTitle, makeTitle } from "../features/conversation/updateTitle.js";
@@ -120,8 +124,28 @@ const modes = [
 ];
 
 
+const PLACEHOLDERS = {
+  auto: "Message SlothAi…",
+  chat: "Message SlothAi…",
+  coding: "Describe what you want to build…",
+  pdf: "What should the PDF be about?",
+  ppt: "What should the presentation cover?",
+  image: "Describe the image you want…",
+  search: "Search the web…",
+};
+
+const THINKING_TEXT = {
+  auto: "Thinking…",
+  chat: "Thinking…",
+  coding: "Building your project…",
+  pdf: "Writing your PDF…",
+  ppt: "Building your presentation…",
+  image: "Generating image, this can take up to a minute…",
+  search: "Searching the web…",
+};
+
 // Copy (and, for AI messages, speak) buttons under a message.
-// Hidden until the message is hovered / focused (always visible on touch screens).
+// Dimmed until the message is hovered / focused, so they are always discoverable.
 function MessageActions({ text, canSpeak = false, align = "start" }) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -190,11 +214,11 @@ function MessageActions({ text, canSpeak = false, align = "start" }) {
   };
 
   const btn =
-    "flex h-7 w-7 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40";
+    "flex h-8 w-8 items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40";
 
   return (
     <div
-      className={`mt-1 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
+      className={`mt-1 flex gap-0.5 opacity-60 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 ${
         align === "end" ? "justify-end" : "justify-start"
       }`}
     >
@@ -224,6 +248,7 @@ function MessageActions({ text, canSpeak = false, align = "start" }) {
 }
 
 export default function Hero() {
+  const [userId,setUserId] = useState('')
   const {
     userData,
     handleUserData,
@@ -231,6 +256,13 @@ export default function Hero() {
     setConverstion,
     conversation
   } = useContext(userContext);
+
+  useEffect(()=>{
+    setUserId(userData?.userId)
+  },[userData])
+  useEffect(()=>{
+    console.log(userId)
+  },[userId])
 
   // Restore session on page load. If the URL has no conversation id
   // (/c/<id>), start a fresh conversation. The ref stops StrictMode's
@@ -270,12 +302,18 @@ export default function Hero() {
       }
     };
 
+    const handleEscape = (event) => {
+      if (event.key === "Escape") setShowLogin(false);
+    };
+
     if (showLogin) {
       document.addEventListener("mousedown", handleOutsideClick);
+      document.addEventListener("keydown", handleEscape);
     }
 
     return () => {
       document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, [showLogin]);
   const [loading, setLoading] = useState(false);
@@ -285,7 +323,11 @@ export default function Hero() {
   const [isResizing, setIsResizing] = useState(false);
   const [activeMode, setActiveMode] = useState("auto");
   const [showMenu, setShowMenu] = useState(false);
-  const [sidebarVisible, setSidebarVisible] = useState(true);
+  const [showPricing, setShowPricing] = useState(false);
+  const [sidebarVisible, setSidebarVisible] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
+  const abortRef = useRef(null); // lets the Stop button cancel the request that is in flight
 
   // Chat
   const [chats, setChats] = useState(initialChats);
@@ -296,6 +338,14 @@ export default function Hero() {
   const [attachments, setAttachments] = useState([]);
   const fileInputRef = useRef(null);
   const promptRef = useRef(null);
+
+  // Composer grows with the text (up to ~6 lines), then scrolls
+  useEffect(() => {
+    const el = promptRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [prompt]);
   const [pendingNew, setPendingNew] = useState(false); // first message is waiting for its conversation
   const sendingRef = useRef(false); // blocks double-sends while a conversation is being created / the AI is answering
   const [thinkingChat, setThinkingChat] = useState(null); // id of the chat the AI is currently answering in
@@ -617,6 +667,12 @@ export default function Hero() {
       return;
     }
 
+    // No credits left: send them to the plans instead of failing later
+    if (typeof userData?.credits === "number" && userData.credits <= 0) {
+      setShowPricing(true);
+      return;
+    }
+
     sendingRef.current = true;
 
     try {
@@ -705,18 +761,43 @@ export default function Hero() {
       // reply itself, so nothing is saved from here.
       setThinkingChat(chatId);
 
-      const reply = await agentMessage({ conversationId: chatId, prompt: text, agent:activeMode });
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-      if (reply) {
+      const reply = await agentMessage({userId: userId, conversationId: chatId, prompt: text, agent:activeMode, signal: controller.signal });
+
+      if (reply?.cancelled) {
+        toast("Stopped. If the reply was already being written, it may appear when you reload.");
+      } else if (reply?.noCredits) {
+        setUserData((prev) => (prev ? { ...prev, credits: 0 } : prev));
+        setShowPricing(true);
+      } else if (reply?.failed) {
+        // The AI errored: nothing was charged and nothing was saved
+        toast.error("The AI hit an error and wasn't charged. Please try again.");
+      } else if (reply) {
         addAssistantMessage(chatId, reply.answer, reply.images, reply.artifacts, reply.documents);
+        // Keep the credits bar in the sidebar in sync with the server
+        if (typeof reply.credits === "number") {
+          setUserData((prev) => (prev ? { ...prev, credits: reply.credits } : prev));
+        }
       } else {
         toast.error("The AI didn't respond. Please try again.");
       }
     } finally {
+      abortRef.current = null;
       setThinkingChat(null);
       sendingRef.current = false;
     }
   }
+
+  function stopGenerating() {
+    abortRef.current?.abort();
+  }
+
+  const outOfCredits = typeof userData?.credits === "number" && userData.credits <= 0;
+  const closeSidebarOnMobile = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) setSidebarVisible(false);
+  };
 
   // ---------------- SIDEBAR RESIZING ----------------
 
@@ -881,8 +962,10 @@ export default function Hero() {
   // ---------------- RENDER ----------------
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0a0a0a] text-neutral-100">
+    <div className="h-screen overflow-hidden bg-canvas text-neutral-100">
       <Toaster position="top-right" theme="dark" richColors />
+
+      <PricingModal open={showPricing} onClose={() => setShowPricing(false)} />
 
       {/* Ambient background */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -892,12 +975,27 @@ export default function Hero() {
 
       <div className="relative flex h-full w-full">
         {/* SIDEBAR */}
+        {/* Dark backdrop behind the sidebar drawer on phones */}
+        {sidebarVisible && (
+          <div
+            aria-hidden="true"
+            onClick={() => setSidebarVisible(false)}
+            className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] md:hidden"
+          />
+        )}
+
         <div
           className={`shrink-0 overflow-hidden ${
             isResizing ? "" : "transition-[width] duration-300 ease-out"
+          } ${
+            sidebarVisible
+              ? "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:shadow-2xl max-md:shadow-black/60"
+              : "max-md:hidden"
           }`}
           style={{
-            width: sidebarVisible ? sidebarWidth : COLLAPSED_SIDEBAR_WIDTH,
+            width: sidebarVisible
+              ? `min(${sidebarWidth}px, 85vw)`
+              : COLLAPSED_SIDEBAR_WIDTH,
           }}
         >
             {isLoggedIn ? (
@@ -907,15 +1005,23 @@ export default function Hero() {
                 toggleSidebar={() => setSidebarVisible((prev) => !prev)}
                 chats={chats}
                 activeChat={activeChat}
-                setActiveChat={setActiveChat}
-                createChat={startNewChat}
+                setActiveChat={(id) => {
+                  setActiveChat(id);
+                  closeSidebarOnMobile();
+                }}
+                createChat={() => {
+                  startNewChat();
+                  closeSidebarOnMobile();
+                }}
                 showMenu={showMenu}
                 setShowMenu={setShowMenu}
                 handleLogout={handleLogout}
+                onUpgrade={() => setShowPricing(true)}
               />
             ) : (
               <LoggedOutSidebar
                 sidebarWidth={sidebarWidth}
+                setSidebarWidth={setSidebarWidth}
                 collapsed={!sidebarVisible}
                 toggleSidebar={() => setSidebarVisible((prev) => !prev)}
                 activeMode={activeMode}
@@ -951,12 +1057,12 @@ export default function Hero() {
                   );
                 }
               }}
-              className={`group relative z-20 flex w-1 shrink-0 cursor-col-resize items-center justify-center ${
+              className={`group relative z-20 flex w-1 shrink-0 cursor-col-resize items-center justify-center max-md:hidden ${
                 isResizing ? "bg-white/20" : ""
               }`}
             >
               <div
-                className={`absolute flex h-12 w-4 items-center justify-center rounded-full border border-white/10 bg-[#1a1a1c] text-neutral-500 shadow-lg transition ${
+                className={`absolute flex h-12 w-4 items-center justify-center rounded-full border border-white/10 bg-card text-neutral-400 shadow-lg transition ${
                   isResizing
                     ? "opacity-100"
                     : "opacity-0 group-hover:opacity-100"
@@ -981,127 +1087,17 @@ export default function Hero() {
               toggleArtifact={() => setArtifactOpen((prev) => !prev)}
             />
           ) : (
-            <Logoutheader handleSignIn={handleSignIn} loading={loading} />
+            <Logoutheader
+              handleSignIn={handleSignIn}
+              loading={loading}
+              toggleSidebar={() => setSidebarVisible((prev) => !prev)}
+            />
           )}
 
           {/* SHARED MAIN CONTENT */}
           <section className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-6 py-8 max-sm:px-4">
-              {activeChat === 1 ? (
-                <div className="space-y-8">
-                  <div className="flex justify-end">
-                    <div className="max-w-[80%] rounded-2xl bg-[#28272a] px-4 py-3 text-sm leading-7 text-[#fdfcff]">
-                      what is js with example?
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 sm:gap-4">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-white">
-                      <Hexagon size={18} />
-                    </div>
-
-                    <article className="min-w-0 flex-1 pt-1 text-[14px] leading-7 text-neutral-300">
-                      <div className="mb-5 flex items-center gap-2">
-                        <span className="text-xs font-semibold text-neutral-100">
-                          SlothAi
-                        </span>
-
-                        <span className="rounded-md border border-white/10 bg-white/[0.08] px-1.5 py-0.5 text-[9px] text-neutral-300">
-                          AI response
-                        </span>
-                      </div>
-
-                      <p>
-                        JavaScript is a programming language used to make
-                        websites interactive. It responds to user actions,
-                        updates content dynamically, and can power full-stack
-                        applications.
-                      </p>
-
-                      <div className="my-5 overflow-hidden rounded-xl border border-white/[0.08] bg-[#070707] p-4">
-                        <div className="mb-3 flex items-center justify-between">
-                          <span className="text-[11px] font-medium text-neutral-400">
-                            JavaScript example
-                          </span>
-
-                          <span className="rounded-md bg-white/[0.08] px-2 py-0.5 text-[10px] text-white">
-                            JS
-                          </span>
-                        </div>
-
-                        <pre className="overflow-x-auto font-mono text-[12px] leading-7">
-                          <code>
-                            <span className="text-white">function</span>{" "}
-                            <span className="text-neutral-300">greet</span>
-                            <span className="text-neutral-300">(name) {"{"}</span>
-                            {"\n  "}
-                            <span className="text-white">return</span>{" "}
-                            <span className="text-neutral-300">
-                              {`Hello, ${"{name}"}!`}
-                            </span>
-                            {";\n"}
-                            <span className="text-neutral-300">{"}"}</span>
-                            {"\n\n"}
-                            <span className="text-neutral-300">console</span>
-                            <span className="text-neutral-300">.</span>
-                            <span className="text-neutral-200">log</span>
-                            <span className="text-neutral-300">(</span>
-                            <span className="text-neutral-300">
-                              greet("John")
-                            </span>
-                            <span className="text-neutral-300">);</span>
-                          </code>
-                        </pre>
-                      </div>
-
-                      <p className="mb-5">
-                        This code defines a function{" "}
-                        <code className="rounded-md bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] text-white">
-                          greet
-                        </code>{" "}
-                        that accepts a name and returns a greeting.
-                      </p>
-
-                      <h2 className="mb-3 text-lg font-semibold tracking-tight text-white">
-                        How to Run JavaScript
-                      </h2>
-
-                      <p className="mb-4">
-                        You can run JavaScript in a browser, using Node.js, or
-                        in an online editor. To run the example:
-                      </p>
-
-                      <ol className="list-decimal space-y-1.5 pl-5 marker:text-neutral-400">
-                        <li>Open your browser's Developer Tools.</li>
-                        <li>Switch to the Console tab.</li>
-                        <li>Paste the example code into the console.</li>
-                        <li>Press Enter to execute it.</li>
-                      </ol>
-
-                      <p className="mt-4">
-                        You should see{" "}
-                        <code className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[12px] text-neutral-300">
-                          Hello, John!
-                        </code>{" "}
-                        printed in the console.
-                      </p>
-
-                      <div className="mt-6 flex items-center gap-2 border-t border-white/[0.06] pt-4 text-neutral-500">
-                        <button
-                          type="button"
-                          className="rounded-lg p-2 transition hover:bg-white/[0.06] hover:text-white"
-                        >
-                          <Copy size={16} />
-                        </button>
-
-                        <span className="font-mono text-[11px] text-[#a09da8]">
-                          Example response · Dummy content
-                        </span>
-                      </div>
-                    </article>
-                  </div>
-                </div>
-              ) : messages[displayChat]?.length ? (
+              {messages[displayChat]?.length ? (
                 <div className="space-y-6">
                   {messages[displayChat].map((message, index) =>
                     message.role === "user" ? (
@@ -1111,13 +1107,13 @@ export default function Hero() {
                         className="group flex justify-end"
                       >
                         <div className="flex max-w-[80%] flex-col items-end">
-                        <div className="whitespace-pre-wrap break-words rounded-2xl bg-[#28272a] px-4 py-3 text-sm leading-7 text-[#fdfcff]">
+                        <div className="whitespace-pre-wrap break-words rounded-2xl bg-raised px-4 py-3 text-[15px] leading-7 text-neutral-50">
                           {message.attachments?.length > 0 && (
                             <div className="mb-2 flex flex-wrap gap-1.5 whitespace-normal">
                               {message.attachments.map((file) => (
                                 <span
                                   key={file.id}
-                                  className="flex max-w-[220px] items-center gap-1.5 rounded-lg bg-black/30 px-2 py-1 text-[11px] text-neutral-300"
+                                  className="flex max-w-[220px] items-center gap-1.5 rounded-lg bg-black/30 px-2 py-1 text-xs text-neutral-300"
                                 >
                                   <FileText size={13} className="shrink-0" />
                                   <span className="truncate">{file.name}</span>
@@ -1147,10 +1143,14 @@ export default function Hero() {
                             content={message.content}
                             images={message.images}
                           />
-                          {/* PDF cards: click -> preview, button -> download */}
-                          {(message.documents || []).map((doc) => (
-                            <PdfCard key={doc.id || doc.url} doc={doc} />
-                          ))}
+                          {/* Generated files: PDF -> page preview, PPT -> slide preview, both have a download button */}
+                          {(message.documents || []).map((doc) =>
+                            doc.type === "ppt" ? (
+                              <PptCard key={doc.id || doc.url} doc={doc} />
+                            ) : (
+                              <PdfCard key={doc.id || doc.url} doc={doc} />
+                            ),
+                          )}
                           {/* Grey preview cards: click -> opens it in the side panel */}
                           {(message.artifactIds || []).map((id) => {
                             const artifact = (artifacts[displayChat] || []).find((item) => item.id === id);
@@ -1189,9 +1189,9 @@ export default function Hero() {
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-400" />
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:200ms]" />
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-400 [animation-delay:400ms]" />
-                        {activeMode === "image" && (
-                          <span className="ml-2 text-xs text-neutral-500">Generating image, this can take up to a minute…</span>
-                        )}
+                        <span className="ml-2 text-xs text-neutral-400">
+                          {THINKING_TEXT[activeMode] || "Thinking…"}
+                        </span>
                       </div>
                     </div>
                   )}
@@ -1199,17 +1199,17 @@ export default function Hero() {
                 </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
-                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] text-white">
-                    <Hexagon size={22} />
+                  <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] text-white">
+                    <Hexagon size={26} />
                   </div>
 
-                  <h2 className="text-xl font-semibold tracking-tight text-white">
+                  <h2 className="text-3xl font-semibold tracking-tight text-white max-sm:text-2xl">
                     {userData?.name
                       ? `Hi ${userData.name.trim().split(" ")[0]}, what can I help you with?`
                       : "What can I help you with?"}
                   </h2>
 
-                  <p className="mt-1.5 max-w-sm text-[13px] leading-6 text-neutral-500">
+                  <p className="mt-2 max-w-md text-sm leading-6 text-neutral-400">
                     Ask a question, write some code, or pick a suggestion to
                     get started.
                   </p>
@@ -1223,17 +1223,17 @@ export default function Hero() {
                           setPrompt(text);
                           promptRef.current?.focus();
                         }}
-                        className="group flex flex-col gap-2 rounded-xl bg-[#28272a] px-3 py-2.5 transition hover:bg-[#323135] active:scale-[0.99]"
+                        className="group flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-raised px-3.5 py-3 transition hover:border-white/20 hover:bg-[#323135] active:scale-[0.99]"
                       >
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/10 text-neutral-200">
                           <Icon size={13} />
                         </span>
 
                         <span className="min-w-0">
-                          <span className="block text-[12px] font-semibold text-[#fdfcff]">
+                          <span className="block text-[13px] font-semibold text-neutral-50">
                             {title}
                           </span>
-                          <span className="mt-0.5 line-clamp-2 block text-[11px] leading-[1.35] text-[#a09da8]">
+                          <span className="mt-0.5 line-clamp-3 block text-xs leading-5 text-neutral-400">
                             {text}
                           </span>
                         </span>
@@ -1248,9 +1248,23 @@ export default function Hero() {
           {/* COMPOSER */}
           <footer className="shrink-0 px-4 pb-3 pt-3 sm:px-8">
             <div className="mx-auto max-w-4xl">
+              {isLoggedIn && outOfCredits && (
+                <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-card px-4 py-2.5 text-sm text-neutral-300">
+                  <span>You're out of credits.</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPricing(true)}
+                    className="flex shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black transition hover:bg-neutral-200"
+                  >
+                    <Zap size={13} />
+                    Upgrade plan
+                  </button>
+                </div>
+              )}
+
               <form
                 onSubmit={sendMessage}
-                className="rounded-[22px] border border-white/[0.06] bg-[#28272a] p-3 shadow-2xl shadow-black/20 transition focus-within:border-white/20 sm:p-4"
+                className="rounded-[22px] border border-white/[0.06] bg-raised p-3 shadow-2xl shadow-black/20 transition focus-within:border-white/20 sm:p-4"
               >
                 {/* Mode buttons */}
                 <div className="flex gap-1.5 overflow-x-auto pb-2 [scrollbar-width:none]">
@@ -1259,9 +1273,10 @@ export default function Hero() {
                       key={name}
                       type="button"
                       onClick={() => setActiveMode(id)}
-                      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-[11px] font-medium transition ${
+                      aria-pressed={activeMode === id}
+                      className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition ${
                         activeMode === id
-                          ? "border-white bg-white text-black shadow-md shadow-black/30"
+                          ? "border-white/30 bg-white/[0.14] text-white"
                           : "border-white/[0.04] bg-white/[0.025] text-neutral-400 hover:border-white/30 hover:bg-white/[0.06] hover:text-neutral-200"
                       }`}
                     >
@@ -1277,11 +1292,11 @@ export default function Hero() {
                     {attachments.map((file) => (
                       <div
                         key={file.id}
-                        className="flex max-w-[240px] items-center gap-2 rounded-lg bg-black/30 py-1.5 pl-2.5 pr-1.5 text-[11px] text-neutral-300"
+                        className="flex max-w-[240px] items-center gap-2 rounded-lg bg-black/30 py-1.5 pl-2.5 pr-1.5 text-xs text-neutral-300"
                       >
                         <FileText size={14} className="shrink-0 text-neutral-400" />
                         <span className="truncate">{file.name}</span>
-                        <span className="shrink-0 font-mono text-[10px] text-[#a09da8]">
+                        <span className="shrink-0 font-mono text-xs text-neutral-400">
                           {formatSize(file.size)}
                         </span>
                         <button
@@ -1321,15 +1336,14 @@ export default function Hero() {
                       sendMessage(event);
                     }
                   }}
-                  rows={2}
+                  rows={1}
+                  aria-label="Message"
                   placeholder={
                     isListening
                       ? "Listening... click the mic again when you are done"
-                      : activeMode === "Search"
-                        ? "Search the web..."
-                        : "Message SlothAi..."
+                      : PLACEHOLDERS[activeMode] || "Message SlothAi…"
                   }
-                  className="mt-2 max-h-12 min-h-[20px] w-full resize-none bg-transparent px-1 py-2 text-sm leading-6 text-neutral-200 outline-none placeholder:text-neutral-600"
+                  className="mt-2 max-h-40 min-h-[28px] w-full resize-none overflow-y-auto bg-transparent px-1 py-1.5 text-[15px] leading-6 text-neutral-100 outline-none placeholder:text-neutral-400"
                 />
 
                 {/* Composer footer */}
@@ -1348,9 +1362,9 @@ export default function Hero() {
                       type="button"
                       title="Attach file"
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-lg p-2 text-neutral-500 transition hover:bg-white/[0.06] hover:text-neutral-200"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.06] hover:text-neutral-100"
                     >
-                      <Paperclip size={17} />
+                      <Paperclip size={18} />
                     </button>
 
                     <button
@@ -1358,32 +1372,45 @@ export default function Hero() {
                       title={isListening ? "Stop voice input" : "Voice input"}
                       aria-pressed={isListening}
                       onClick={toggleMic}
-                      className={`rounded-lg p-2 transition ${
+                      className={`flex h-10 w-10 items-center justify-center rounded-lg transition ${
                         isListening
-                          ? "bg-blue-500/20 text-blue-400"
-                          : "text-neutral-500 hover:bg-white/[0.06] hover:text-neutral-200"
+                          ? "bg-red-500/20 text-red-400"
+                          : "text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-200"
                       }`}
                     >
-                      <Mic size={17} className={isListening ? "animate-pulse" : ""} />
+                      <Mic size={18} className={isListening ? "animate-pulse" : ""} />
                     </button>
 
-                    <span className="ml-2 hidden text-[10px] text-neutral-600 sm:inline">
-                      {activeMode} mode
-                    </span>
+                    {/* <span className="ml-2 hidden text-xs text-neutral-400 md:inline">
+                      Enter to send · Shift+Enter for a new line
+                    </span> */}
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={!prompt.trim() || Boolean(thinkingChat)}
-                    title="Send message"
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black shadow-lg shadow-black/30 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <ArrowUp size={19} />
-                  </button>
+                  {thinkingChat ? (
+                    <button
+                      type="button"
+                      onClick={stopGenerating}
+                      title="Stop generating"
+                      aria-label="Stop generating"
+                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/[0.08] text-white transition hover:bg-white/[0.16]"
+                    >
+                      <Square size={15} fill="currentColor" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!prompt.trim()}
+                      title={prompt.trim() ? "Send message" : "Type a message to send"}
+                      aria-label="Send message"
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-black shadow-lg shadow-black/30 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <ArrowUp size={19} />
+                    </button>
+                  )}
                 </div>
               </form>
 
-              <p className="mt-3 text-center text-[10px] text-neutral-600">
+              <p className="mt-3 text-center text-xs text-neutral-400">
                 SlothAi can make mistakes. Verify important information.
               </p>
             </div>
@@ -1431,7 +1458,7 @@ export default function Hero() {
               }`}
             >
               <div
-                className={`flex h-12 w-3 items-center justify-center rounded-r-full border border-l-0 border-white/10 bg-[#1a1a1c] text-neutral-500 shadow-lg transition ${
+                className={`flex h-12 w-3 items-center justify-center rounded-r-full border border-l-0 border-white/10 bg-card text-neutral-400 shadow-lg transition ${
                   isArtifactResizing
                     ? "opacity-100"
                     : "opacity-50 group-hover:opacity-100"
@@ -1458,36 +1485,43 @@ export default function Hero() {
 
         {/* LOGIN MODAL */}
         {showLogin && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
             <div
               ref={loginRef}
-              className="w-[360px] rounded-2xl border border-white/5 bg-[#121213] p-8 shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Sign in to SlothAi"
+              className="relative w-full max-w-[360px] rounded-2xl border border-white/10 bg-card p-8 shadow-2xl"
             >
-              <h2 className="text-lg font-semibold text-white">
-                Welcome to SlothAi
+              <button
+                type="button"
+                title="Close"
+                aria-label="Close"
+                onClick={() => setShowLogin(false)}
+                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
+              >
+                <X size={17} />
+              </button>
+
+              <h2 className="text-xl font-semibold tracking-tight text-white">
+                Sign in to SlothAi
               </h2>
 
-              <p className="mt-2 text-sm text-neutral-400">
-                Please login to continue using app
+              <p className="mt-2 text-sm leading-6 text-neutral-400">
+                Save your chats and pick up where you left off on any device.
               </p>
 
               <button
                 onClick={googleLogin}
                 disabled={loading}
-                className="group relative mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-black shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:bg-neutral-100 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"              >
-                {/* Hover glow */}
-                <span className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/15 to-white/0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-                {/* Google logo */}
-                <FcGoogle
-                  size={20}
-                  className="relative shrink-0 transition-transform duration-300 group-hover:scale-110"
-                />
-
-                {/* Button text */}
-                <span className="relative tracking-wide">
-                  {loading ? "Signing in..." : "Continue with Google"}
-                </span>
+                className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-white px-5 py-3.5 text-sm font-semibold text-black shadow-md transition hover:bg-neutral-200 active:scale-[0.99] disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <FcGoogle size={20} className="shrink-0" />
+                )}
+                <span>{loading ? "Signing in…" : "Continue with Google"}</span>
               </button>
             </div>
           </div>

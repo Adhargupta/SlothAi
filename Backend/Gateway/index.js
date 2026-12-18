@@ -26,6 +26,7 @@ app.use("/auth", proxy(process.env.AUTH_SERVICE));
 app.get('/me',protect,getCurrentUser)
 app.use('/chat',protect,ProxyHeader(process.env.CHAT_SERVICE))
 app.use("/agent",protect,ProxyHeader(process.env.AGENT_SERVICE)); // adds x-user-id for the agent service
+app.use('/payment',protect,ProxyHeader(process.env.PAYMENT_SERVICE))
 
 app.get("/", (req, res) => {
   res.json({ message: "Gateway of Sloth Ai" });

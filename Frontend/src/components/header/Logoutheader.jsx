@@ -1,19 +1,21 @@
-import { Hexagon, LogIn } from "lucide-react";
+import { LogIn, Loader2, PanelLeft } from "lucide-react";
 
-export default function Logoutheader({ handleSignIn, loading }) {
+export default function Logoutheader({ handleSignIn, loading, toggleSidebar }) {
   return (
-    <header className="flex h-[65px] shrink-0 items-center justify-between border-b border-white/[0.06] px-6 max-sm:px-4">
+    <header className="flex h-[65px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-6 max-sm:px-3">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.08] text-white">
-          <Hexagon size={18} />
-        </div>
+        <button
+          type="button"
+          title="Open sidebar"
+          aria-label="Open sidebar"
+          onClick={toggleSidebar}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.06] hover:text-white md:hidden"
+        >
+          <PanelLeft size={19} />
+        </button>
 
         <span className="text-sm font-semibold text-neutral-100">
           Your AI assistant
-        </span>
-
-        <span className="rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1 text-[10px] text-neutral-400 max-sm:hidden">
-          Preview
         </span>
       </div>
 
@@ -21,10 +23,10 @@ export default function Logoutheader({ handleSignIn, loading }) {
         type="button"
         onClick={handleSignIn}
         disabled={loading}
-        className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-neutral-200 transition hover:border-white/30 hover:bg-white/[0.08] disabled:opacity-50"
+        className="flex h-10 items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-4 text-xs font-semibold text-neutral-100 transition hover:border-white/30 hover:bg-white/[0.08] disabled:opacity-60"
       >
-        <LogIn size={15} />
-        {loading ? "Signing in..." : "Sign in"}
+        {loading ? <Loader2 size={15} className="animate-spin" /> : <LogIn size={15} />}
+        {loading ? "Signing in…" : "Sign in"}
       </button>
     </header>
   );

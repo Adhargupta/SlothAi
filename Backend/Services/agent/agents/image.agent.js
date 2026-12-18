@@ -133,6 +133,6 @@ export const image = async (state) => {
         }
     } catch (error) {
         console.error("image agent error:", error.code || error.name, error.response?.status || "", error.message)
-        return { ...state, aiResponse: errorReply(error) }
+        return { ...state, aiResponse: errorReply(error), failed: true, errorMessage: error?.message }
     }
 }

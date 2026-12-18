@@ -93,17 +93,27 @@ export const chat = async (state) => {
             }
         })
     
-        // 4. Ask the AI and save its answer in the state
-        const response = await llm.invoke(messages)
+        // 4. Ask the AI and save its answer in the state.
+        // If the main model fails (rate limit, outage, bad key ...) retry once on the fallback model.
+        let response
+        try {
+            response = await llm.invoke(messages)
+        } catch (primaryError) {
+            console.error("chat agent: main model failed, trying fallback:", primaryError?.status || primaryError?.code || "", primaryError?.message)
+            response = await (await generated("fallback")).invoke(messages)
+        }
     
         return {
             ...state,
             aiResponse: cleanText(response.content),
         }
     } catch (error) {
+        console.error("chat agent failed:", error?.status || error?.code || error?.name, error?.message)
         return {
             ...state,
-            aiResponse: 'Something went wrong'
+            aiResponse: 'Something went wrong',
+            failed: true,
+            errorMessage: error?.message || 'Chat model failed',
         }
     }
 }

@@ -118,8 +118,8 @@ export const pdf = async (state) => {
         const key = `documents/slothai-${Date.now()}-${filename}`
 
         await uploadToS3(key, buffer, "application/pdf")
-        const url = await getFromS3(key, LINK_LIFETIME)
-        const downloadUrl = await getFromS3(key, LINK_LIFETIME, filename)
+        const url = await getFromS3(key, 24*60)
+        const downloadUrl = await getFromS3(key, 24*60, filename)
 
         return {
             ...state,
@@ -138,6 +138,6 @@ export const pdf = async (state) => {
         }
     } catch (error) {
         console.error("pdf agent error:", error.code || error.name, error.response?.status || "", error.message)
-        return { ...state, aiResponse: errorReply(error) }
+        return { ...state, aiResponse: errorReply(error), failed: true, errorMessage: error?.message }
     }
 }

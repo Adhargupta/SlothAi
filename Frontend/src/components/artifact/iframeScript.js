@@ -20,6 +20,45 @@ export const iframeScript = `
             return;
             }
 
+            // ---- Sandbox helpers: make generated apps behave inside the preview ----
+            // The preview iframe has no allow-modals / allow-forms, so alert() is ignored
+            // and href="#" links break page scripts. Handle both here.
+            function aiToast(message) {
+                var old = document.getElementById('ai-preview-toast');
+                if (old) old.remove();
+                var t = document.createElement('div');
+                t.id = 'ai-preview-toast';
+                t.textContent = String(message == null ? '' : message);
+                t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:80vw;' +
+                    'padding:10px 16px;border-radius:10px;background:#111;color:#fff;font:500 13px/1.4 system-ui,sans-serif;' +
+                    'box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:2147483647;pointer-events:none;';
+                (document.body || document.documentElement).appendChild(t);
+                setTimeout(function () { t.remove(); }, 2600);
+            }
+            window.alert = function (message) { aiToast(message); };
+            window.confirm = function () { return true; };
+            window.prompt = function (message, def) { return def == null ? null : def; };
+
+            document.addEventListener('click', function (e) {
+                var a = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+                if (!a) return;
+                var href = a.getAttribute('href');
+                e.preventDefault();
+                if (href === '#' || href === '#!') {
+                    // Placeholder link: stop the page's own handler, which would call querySelector('#')
+                    e.stopImmediatePropagation();
+                    return;
+                }
+                try {
+                    var target = document.querySelector(href);
+                    if (target) target.scrollIntoView({ behavior: 'smooth' });
+                } catch (err) { /* invalid selector: ignore */ }
+            }, true);
+
+            document.addEventListener('submit', function (e) {
+                e.preventDefault();
+            }, true);
+
             let selectedElement = null;
             let isPotentialDrag = false;
             let isDragging = false;

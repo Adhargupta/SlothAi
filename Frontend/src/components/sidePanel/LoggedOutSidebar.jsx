@@ -14,14 +14,15 @@ import {
   PanelLeft,
 } from "lucide-react";
 
+// ids match the composer's modes in Hero.jsx, so the highlight stays in sync
 const modes = [
-  { name: "Auto", icon: Command },
-  { name: "Chat", icon: MessageSquare },
-  { name: "Coding", icon: Code2 },
-  { name: "PDF", icon: FileText },
-  { name: "PPT", icon: Presentation },
-  { name: "Image", icon: ImageIcon },
-  { name: "Search", icon: Globe },
+  { name: "Auto", icon: Command, id: "auto" },
+  { name: "Chat", icon: MessageSquare, id: "chat" },
+  { name: "Coding", icon: Code2, id: "coding" },
+  { name: "PDF", icon: FileText, id: "pdf" },
+  { name: "PPT", icon: Presentation, id: "ppt" },
+  { name: "Image", icon: ImageIcon, id: "image" },
+  { name: "Search", icon: Globe, id: "search" },
 ];
 
 export default function LoggedOutSidebar({
@@ -58,15 +59,17 @@ export default function LoggedOutSidebar({
   // Collapsed: slim icon rail (toggle, sign in, tool icons, guest)
   if (collapsed) {
     return (
-      <aside className="relative flex h-full w-full flex-col items-center bg-[#0f0f10]/95 py-4">
-        <button
-          type="button"
-          title="Open sidebar"
-          onClick={toggleSidebar}
-          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
-        >
-          <PanelLeft size={18} />
-        </button>
+      <aside className="relative flex h-full w-full flex-col items-center bg-panel/95 pb-4">
+        <div className="flex h-[65px] w-full shrink-0 items-center justify-center border-b border-white/[0.06]">
+          <button
+            type="button"
+            title="Open sidebar"
+            onClick={toggleSidebar}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
+          >
+            <PanelLeft size={18} />
+          </button>
+        </div>
 
         <button
           type="button"
@@ -81,16 +84,16 @@ export default function LoggedOutSidebar({
         <div className="mt-5 h-px w-6 shrink-0 bg-white/[0.07]" />
 
         <div className="mt-4 flex flex-1 flex-col items-center gap-1 overflow-y-auto">
-          {modes.map(({ name, icon: Icon }) => (
+          {modes.map(({ name, icon: Icon, id }) => (
             <button
               key={name}
               type="button"
               title={name}
-              onClick={() => setActiveMode(name)}
+              onClick={() => setActiveMode(id)}
               className={`flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg transition ${
-                activeMode === name
-                  ? "bg-white text-black shadow-md shadow-black/30"
-                  : "text-neutral-500 hover:bg-white/[0.05] hover:text-white"
+                activeMode === id
+                  ? "bg-white/[0.14] text-white"
+                  : "text-neutral-400 hover:bg-white/[0.05] hover:text-white"
               }`}
             >
               <Icon size={17} />
@@ -107,17 +110,17 @@ export default function LoggedOutSidebar({
 
   return (
     <aside
-      className="relative flex h-full shrink-0 flex-col bg-[#0f0f10]/95 px-3 py-4"
+      className="relative flex h-full shrink-0 flex-col bg-panel/95 px-3 pb-4"
       style={{
-        width: `${sidebarWidth}px`,
+        width: `min(${sidebarWidth}px, 85vw)`,
         minWidth: "220px",
         maxWidth: "420px",
       }}
     >
       {/* Brand */}
-      <div className="flex h-10 shrink-0 items-center justify-between px-2">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl border">
+      <div className="@container -mx-3 flex h-[65px] shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border">
             <Hexagon size={19} />
           </div>
 
@@ -126,13 +129,13 @@ export default function LoggedOutSidebar({
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             title="New chat"
             onClick={handleSignIn}
             disabled={loading}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.07] hover:text-white @max-[300px]:hidden"
           >
             <Plus size={18} />
           </button>
@@ -141,7 +144,7 @@ export default function LoggedOutSidebar({
             type="button"
             title="Close sidebar"
             onClick={toggleSidebar}
-            className="cursor-pointer rounded-lg p-2 text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-white/[0.07] hover:text-white"
           >
             <PanelLeft size={17} />
           </button>
@@ -149,7 +152,7 @@ export default function LoggedOutSidebar({
       </div>
 
       {/* Sign-in card */}
-      <div className="mt-8 rounded-xl border border-white/[0.06] bg-[#28272a] p-4">
+      <div className="mt-8 rounded-xl border border-white/[0.06] bg-raised p-4">
         {/* <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.08] text-white">
           <Hexagon size={19} />
         </div> */}
@@ -175,19 +178,19 @@ export default function LoggedOutSidebar({
       </div>
 
       {/* Explore tools */}
-      <div className="mt-8 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+      <div className="mt-8 px-2 text-xs font-bold uppercase tracking-[0.12em] text-neutral-400">
         Explore tools
       </div>
 
       <div className="mt-3 space-y-1">
-        {modes.map(({ name, icon: Icon }) => (
+        {modes.map(({ name, icon: Icon, id }) => (
           <button
             key={name}
             type="button"
-            onClick={() => setActiveMode(name)}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-xs transition ${
-              activeMode === name
-                ? "bg-white font-semibold text-black shadow-md shadow-black/30"
+            onClick={() => setActiveMode(id)}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+              activeMode === id
+                ? "bg-white/[0.12] font-semibold text-white"
                 : "text-neutral-400 hover:bg-white/[0.05] hover:text-white"
             }`}
           >
@@ -208,7 +211,7 @@ export default function LoggedOutSidebar({
             <p className="text-xs font-medium text-neutral-300">
               Guest mode
             </p>
-            <p className="mt-1 text-[10px] text-neutral-500">
+            <p className="mt-1 text-xs text-neutral-400">
               Sign in to get started
             </p>
           </div>
